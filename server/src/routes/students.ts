@@ -13,6 +13,7 @@ import {
   requireStaff,
 } from '../middleware/auth.js';
 import {
+  HttpError,
   bad,
   forbidden,
   notFound,
@@ -97,11 +98,39 @@ r.get('/', async (req, res) => {
   );
 });
 
+/* A clear message when a Student ID is taken, naming
+   who has it. That student may be in another class or
+   marked graduated/withdrawn, so not in the usual list. */
+async function ensureFreeId(studentId: string, except?: unknown) {
+  const other = await Student.findOne({
+    studentId: studentId.trim().toUpperCase(),
+    ...(except ? { _id: { $ne: except } } : {}),
+  })
+    .populate('class', 'name')
+    .lean();
+  if (!other) return;
+  const cls = (other.class as unknown as { name?: string } | null)
+    ?.name;
+  const where = [
+    cls ? `in ${cls}` : 'with no class',
+    other.status !== 'active' ? `marked ${other.status}` : '',
+  ]
+    .filter(Boolean)
+    .join(', ');
+  throw new HttpError(
+    409,
+    `${other.studentId} already belongs to ${other.name} ` +
+      `(${where}). Open that student and use Edit to ` +
+      `change the password.`,
+  );
+}
+
 r.post('/', async (req, res) => {
   const b = parse(studentBody, req.body);
   if (!linkedToClass(req.staff!, b.class)) {
     throw forbidden('You can only add students to your own classes');
   }
+  await ensureFreeId(b.studentId);
   const st = await Student.create({
     ...b,
     class: oid(b.class, 'class'),
@@ -143,6 +172,9 @@ r.patch('/:id', async (req, res) => {
   );
   if (b.class && !formTeacherOf(req.staff!, b.class)) {
     throw forbidden('You cannot move a student to that class');
+  }
+  if (b.studentId && b.studentId !== st.studentId) {
+    await ensureFreeId(b.studentId, st._id);
   }
   if (b.parent) b.parent = { ...st.toObject().parent, ...b.parent };
   const oldClass = String(st.class ?? '');

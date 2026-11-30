@@ -7,32 +7,10 @@ import {
   TermResult,
 } from '../models/index.js';
 import { MAX } from '../lib/grading.js';
-import { shuffle } from '../lib/text.js';
 import { bad, HttpError, notFound } from '../middleware/http.js';
 
 type Oid = Types.ObjectId;
 const LETTERS = ['A', 'B', 'C', 'D'];
-
-/* Shuffle, but keep questions that share a passage next
-   to each other (in random order within the group), so
-   students read a comprehension once. */
-function shuffleKeepingPassages<T extends { passage?: string | null }>(
-  qs: T[],
-) {
-  const groups = new Map<string, T[]>();
-  const singles: T[][] = [];
-  for (const q of qs) {
-    const p = (q.passage ?? '').trim();
-    if (!p) {
-      singles.push([q]);
-      continue;
-    }
-    if (!groups.has(p)) groups.set(p, []);
-    groups.get(p)!.push(q);
-  }
-  const blocks = [...groups.values(), ...singles].map((g) => shuffle(g));
-  return shuffle(blocks).flat();
-}
 
 /** Questions a student can see: their class + general ones. */
 function eligibleFilter(term: Oid, cls: Oid | null, subject?: Oid) {
@@ -76,9 +54,10 @@ export async function examLobby(studentOid: Oid, term: Oid) {
     .sort((a, b) => a.subject.localeCompare(b.subject));
 }
 
-/* Start (or resume) an exam. Question order and each
-   question's option order are shuffled once, then stored,
-   so a refresh shows the same paper. */
+/* Start (or resume) an exam. Every student gets the
+   questions in the same order: the order the teacher
+   added them, with the options A–D exactly as the
+   teacher typed them. Nothing is shuffled. */
 export async function startExam(studentOid: Oid, term: Oid, subject: Oid) {
   const st = await Student.findById(studentOid).lean();
   if (!st) throw notFound('Student');
@@ -95,7 +74,9 @@ export async function startExam(studentOid: Oid, term: Oid, subject: Oid) {
   if (!attempt) {
     const qs = await Question.find(
       eligibleFilter(term, st.class ?? null, subject),
-    ).lean();
+    )
+      .sort({ _id: 1 })
+      .lean();
     if (!qs.length) throw bad('No questions for this subject yet');
     attempt = await ExamAttempt.create({
       student: studentOid,
@@ -103,9 +84,9 @@ export async function startExam(studentOid: Oid, term: Oid, subject: Oid) {
       subject,
       class: st.class ?? null,
       total: qs.length,
-      items: shuffleKeepingPassages(qs).map((q) => ({
+      items: qs.map((q) => ({
         question: q._id,
-        optionOrder: shuffle([0, 1, 2, 3]),
+        optionOrder: [0, 1, 2, 3],
         correct: q.correct,
       })),
     });

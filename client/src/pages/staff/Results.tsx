@@ -400,7 +400,7 @@ export function ClassSheet() {
     <>
       <PageHead
         title="Class sheet"
-        sub="Attendance, traits and remarks for your class. Leave a remark blank and the report card writes one from the student's results."
+        sub="Attendance, traits and remarks for your class. Write each student's remarks here; they appear on the report card exactly as typed."
       />
       <div className="card mb-4 flex flex-wrap items-end gap-3">
         <Field label="Term"><TermSelect value={term} onChange={setTerm} /></Field>
@@ -497,7 +497,7 @@ export function ClassSheet() {
                   <Field key={k} label={label}>
                     <textarea
                       className="input min-h-16 text-xs"
-                      placeholder="Auto-generated if left blank"
+                      placeholder="Write a remark"
                       disabled={locked || (k === 'principal' && !sc.me.isAdmin)}
                       value={r.remarks[k] ?? ''}
                       onChange={(e) => set(i, { remarks: { ...r.remarks, [k]: e.target.value } })}

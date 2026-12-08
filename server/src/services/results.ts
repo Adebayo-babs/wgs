@@ -221,20 +221,6 @@ async function addCumulative(
   }
 }
 
-/* ── Auto remarks ── stable per student: the same student
-   always gets the same variant, but classmates differ. */
-function pickRemark(
-  bank: Record<string, string[]> | undefined,
-  grade: Grade,
-  seed: string,
-) {
-  const list = bank?.[grade];
-  if (!list?.length) return '';
-  let h = 0;
-  for (const c of seed) h = (h * 31 + c.charCodeAt(0)) >>> 0;
-  return list[h % list.length];
-}
-
 export interface ReportData {
   school: Record<string, string>;
   published: boolean;
@@ -330,24 +316,16 @@ export async function buildReport(
     }));
 
   const cumAvg = st?.cumulativeAverage;
-  const remarkGrade =
-    cr.isThirdTerm && cumAvg != null ? gradeOf(cumAvg) : grade;
-  const bank = settings.remarks as Record<
-    string,
-    Record<string, string[]>
-  >;
-  const seed = student.studentId;
+
+  // Remarks are written by the teachers (and the admin for
+  // the principal). Nothing is generated: blank stays blank.
   const typed = result?.remarks ?? {
     adviser: '',
     formMaster: '',
     principal: '',
   };
-  const auto = (k: 'adviser' | 'formMaster' | 'principal') => {
-    const own = typed[k]?.trim();
-    if (own) return own;
-    if (!st?.lines.length) return '';
-    return pickRemark(bank[k], remarkGrade, seed + k);
-  };
+  const auto = (k: 'adviser' | 'formMaster' | 'principal') =>
+    typed[k]?.trim() ?? '';
 
   const sess = term.session as unknown as { name: string };
   const daysOpened = term.daysOpened ?? null;

@@ -640,33 +640,6 @@ export function SchoolSetup() {
           </div>
         </div>
 
-        <div className="card lg:col-span-2">
-          <h3 className="mb-1 font-bold">Automatic remarks</h3>
-          <p className="mb-3 text-xs text-slate-500">
-            Chosen by the grade of the student's average (cumulative average in third term). Put one remark per line; with several, classmates get different ones. A remark typed on the class sheet always wins.
-          </p>
-          <div className="grid gap-4 md:grid-cols-3">
-            {([
-              ['formMaster', "Form master's"],
-              ['principal', "Principal's"],
-              ['adviser', 'Academic adviser'],
-            ] as const).map(([k, label]) => (
-              <div key={k}>
-                <div className="mb-2 text-sm font-semibold">{label}</div>
-                {(['A', 'B', 'C', 'D', 'E', 'F'] as const).map((g) => (
-                  <Field key={g} label={`Grade ${g}`}>
-                    <textarea
-                      className="input mb-2 min-h-14 text-xs"
-                      value={lines(s.remarks?.[k]?.[g] ?? [])}
-                      onChange={(e) => setS({ ...s, remarks: { ...s.remarks, [k]: { ...s.remarks[k], [g]: parse(e.target.value) } } })}
-                    />
-                  </Field>
-                ))}
-              </div>
-            ))}
-          </div>
-        </div>
-
         <div className="card">
           <h3 className="mb-1 font-bold">Classes</h3>
           <p className="mb-3 text-xs text-slate-500">Order decides promotion: students move to the next active class down the list.</p>

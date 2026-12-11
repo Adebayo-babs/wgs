@@ -221,6 +221,13 @@ async function addCumulative(
   }
 }
 
+/* Report cards only show 1st, 2nd and 3rd. Everyone
+   else gets 0, which prints as "-". Staff broadsheets
+   still show every position. */
+function top3(p?: number) {
+  return p && p <= 3 ? p : 0;
+}
+
 export interface ReportData {
   school: Record<string, string>;
   published: boolean;
@@ -379,7 +386,7 @@ export async function buildReport(
     summary: {
       overallTotal: st?.overallTotal ?? 0,
       average: round1(average),
-      position: st?.position ?? 0,
+      position: top3(st?.position),
       classCount: cr.classCount,
       classAvg: cr.classAvg,
       highestAvg: cr.highestAvg,
@@ -391,7 +398,7 @@ export async function buildReport(
       cr.isThirdTerm && cumAvg != null
         ? {
             average: round1(cumAvg),
-            position: st?.cumulativePosition ?? 0,
+            position: top3(st?.cumulativePosition),
             grade: gradeOf(cumAvg),
             performance: GRADE_REMARK[gradeOf(cumAvg)],
           }

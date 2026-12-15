@@ -22,6 +22,28 @@ type StudentRow = {
   examsTaken: number;
 };
 
+type DelTarget = { _id: string; name: string; studentId: string };
+
+/* Shows what goes with the student, asks, then deletes.
+   Returns false if the admin cancels. */
+async function deleteStudent(s: DelTarget) {
+  const i = await staffApi<{ exams: number; results: number }>(
+    `/students/${s._id}/impact`,
+  );
+  const msg = [
+    `Delete ${s.name} (${s.studentId})? This cannot be undone.`,
+    '',
+    `• Their login and passport photo`,
+    `• ${i.exams} CBT exam(s)`,
+    `• ${i.results} term result(s) / report card(s)`,
+    '',
+    'Class positions will recalculate without them.',
+  ].join('\n');
+  if (!confirm(msg)) return false;
+  await staffApi(`/students/${s._id}`, { method: 'DELETE' });
+  return true;
+}
+
 export function Students() {
   const sc = useScope();
   const [cls, setCls] = useState('');
@@ -36,6 +58,16 @@ export function Students() {
     queryFn: () => staffApi<StudentRow[]>(`/students?${qs}`),
   });
   const canEdit = (s: StudentRow) => sc.me.isAdmin || (!!s.class && sc.me.formClasses.includes(s.class._id));
+  const qc = useQueryClient();
+  const del = useMutation({
+    mutationFn: (x: StudentRow) => deleteStudent(x),
+    onSuccess: (done, x) => {
+      if (!done) return;
+      toast.ok(`${x.name} deleted`);
+      qc.invalidateQueries();
+    },
+    onError: toast.err,
+  });
   const missingParent = q.data?.filter((s) => !s.parent?.email && !s.parent?.phone).length ?? 0;
 
   return (
@@ -103,6 +135,15 @@ export function Students() {
                   <td className="text-right whitespace-nowrap">
                     <Link to={`/staff/reports/${s._id}`} className="btn-sm btn-ghost mr-1">Report</Link>
                     {canEdit(s) && <button className="btn-sm btn-ghost" onClick={() => setEdit(s)}>Edit</button>}
+                    {sc.me.isAdmin && (
+                      <button
+                        className="btn-sm btn-ghost ml-1 text-red-700"
+                        disabled={del.isPending}
+                        onClick={() => del.mutate(s)}
+                      >
+                        Delete
+                      </button>
+                    )}
                   </td>
                 </tr>
               ))}
@@ -164,23 +205,7 @@ function StudentForm({ s, onClose }: { s: StudentRow | null; onClose: () => void
   });
 
   const remove = useMutation({
-    mutationFn: async () => {
-      const i = await staffApi<{ exams: number; results: number }>(
-        `/students/${s!._id}/impact`,
-      );
-      const msg = [
-        `Delete ${s!.name} (${s!.studentId})? This cannot be undone.`,
-        '',
-        `• Their login and passport photo`,
-        `• ${i.exams} CBT exam(s)`,
-        `• ${i.results} term result(s) / report card(s)`,
-        '',
-        'Class positions will recalculate without them.',
-      ].join('\n');
-      if (!confirm(msg)) return false;
-      await staffApi(`/students/${s!._id}`, { method: 'DELETE' });
-      return true;
-    },
+    mutationFn: () => deleteStudent(s!),
     onSuccess: (done) => {
       if (!done) return;
       toast.ok(`${s!.name} deleted`);

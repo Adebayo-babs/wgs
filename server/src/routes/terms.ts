@@ -19,6 +19,7 @@ import {
 import { smtpConfigured } from '../config/env.js';
 import { AutomationLog } from '../models/index.js';
 import { autoAdvance, ensureNextSession } from '../services/automation.js';
+import { recordsPdf } from '../services/recordsPdf.js';
 
 /* Sessions, terms, publishing and promotion — admin only. */
 const r = Router();
@@ -246,6 +247,19 @@ r.post('/sessions/:id/close', async (req, res) => {
       b.decisions as Record<string, Decision>,
     ),
   );
+});
+
+/** School records PDF: one term, a range of classes. */
+r.get('/records.pdf', async (req, res) => {
+  const q = req.query as Record<string, string>;
+  const { pdf, name } = await recordsPdf(
+    oid(q.term, 'term'),
+    oid(q.from, 'from'),
+    oid(q.to, 'to'),
+  );
+  res.setHeader('Content-Type', 'application/pdf');
+  res.setHeader('Content-Disposition', `attachment; filename="${name}"`);
+  res.send(pdf);
 });
 
 export default r;

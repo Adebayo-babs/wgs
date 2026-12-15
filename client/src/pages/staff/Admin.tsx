@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { staffApi } from '../../api/client';
+import { downloadFile, staffApi } from '../../api/client';
 import type { SessionInfo, TermInfo } from '../../lib/types';
 import { Empty, Field, Modal, PageHead, Spinner, toast } from '../../components/ui';
-import { useM } from './shell';
+import { TermSelect, useM } from './shell';
 
 const TL = ['', '1st', '2nd', '3rd'];
 
@@ -20,6 +20,72 @@ const nice = (iso?: string | null) =>
         timeZone: 'Africa/Lagos',
       })
     : '';
+
+function RecordsDownload() {
+  const m = useM();
+  const classes = [...m.classes]
+    .filter((c) => c.active)
+    .sort((a, b) => a.order - b.order);
+  const basic1 =
+    classes.find((c) => /^(primary|basic)\s*1$/i.test(c.name.trim())) ??
+    classes[0];
+  const [term, setTerm] = useState(m.currentTerm?.id ?? '');
+  const [from, setFrom] = useState(basic1?._id ?? '');
+  const [to, setTo] = useState(classes.at(-1)?._id ?? '');
+  const [busy, setBusy] = useState(false);
+  const go = async () => {
+    setBusy(true);
+    try {
+      await downloadFile(
+        `/admin/records.pdf?term=${term}&from=${from}&to=${to}`,
+        'School records.pdf',
+        'staff',
+      );
+    } catch (e) {
+      toast.err(e);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const pick = (v: string, set: (x: string) => void, label: string) => (
+    <Field label={label}>
+      <select
+        className="input w-auto"
+        value={v}
+        onChange={(e) => set(e.target.value)}
+      >
+        {classes.map((c) => (
+          <option key={c._id} value={c._id}>
+            {c.name}
+          </option>
+        ))}
+      </select>
+    </Field>
+  );
+  return (
+    <div className="card mb-4">
+      <h3 className="mb-1 font-bold">Download school records</h3>
+      <p className="mb-3 text-xs text-slate-500">
+        A PDF with each class on its own page: student details,
+        attendance and remarks for the term.
+      </p>
+      <div className="flex flex-wrap items-end gap-3">
+        <Field label="Term">
+          <TermSelect value={term} onChange={setTerm} />
+        </Field>
+        {pick(from, setFrom, 'From class')}
+        {pick(to, setTo, 'To class')}
+        <button
+          className="btn-primary"
+          disabled={busy || !term || !from || !to}
+          onClick={go}
+        >
+          {busy ? 'Preparing…' : 'Download PDF'}
+        </button>
+      </div>
+    </div>
+  );
+}
 
 function nextSessionName(name: string) {
   const m = name.match(/(\d{4})\D+(\d{4})/);
@@ -148,6 +214,7 @@ export function Terms() {
         </div>
       )}
       <AutoBanner sessions={sessions} onSetDate={(t, s) => setEditTerm({ t, s })} />
+      <RecordsDownload />
       {sessions.flatMap((s) => s.terms).filter((t) => t.isCurrent).map((t) => (
         <ClassMismatches key={t._id} termId={t._id} />
       ))}

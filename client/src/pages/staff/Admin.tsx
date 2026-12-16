@@ -33,6 +33,39 @@ function RecordsDownload() {
   const [from, setFrom] = useState(basic1?._id ?? '');
   const [to, setTo] = useState(classes.at(-1)?._id ?? '');
   const [busy, setBusy] = useState(false);
+  const [progress, setProgress] = useState('');
+  const range = () => {
+    const a = classes.findIndex((c) => c._id === from);
+    const b = classes.findIndex((c) => c._id === to);
+    return classes.slice(Math.min(a, b), Math.max(a, b) + 1);
+  };
+  const cards = async () => {
+    setBusy(true);
+    let skipped = 0;
+    try {
+      const list = range();
+      for (const [i, c] of list.entries()) {
+        setProgress(`${c.name} (${i + 1} of ${list.length})`);
+        try {
+          await downloadFile(
+            `/admin/reports.pdf?term=${term}&class=${c._id}`,
+            `${c.name} report cards.pdf`,
+            'staff',
+          );
+        } catch {
+          skipped += 1;
+        }
+      }
+      toast.ok(
+        skipped
+          ? `Done. ${skipped} class(es) had no students and were skipped.`
+          : 'All report cards downloaded',
+      );
+    } finally {
+      setBusy(false);
+      setProgress('');
+    }
+  };
   const go = async () => {
     setBusy(true);
     try {
@@ -64,10 +97,10 @@ function RecordsDownload() {
   );
   return (
     <div className="card mb-4">
-      <h3 className="mb-1 font-bold">Download school records</h3>
+      <h3 className="mb-1 font-bold">Download records and results</h3>
       <p className="mb-3 text-xs text-slate-500">
-        A PDF with each class on its own page: student details,
-        attendance and remarks for the term.
+        School records: one PDF, a page per class. Report cards:
+        one PDF per class with every student's report card.
       </p>
       <div className="flex flex-wrap items-end gap-3">
         <Field label="Term">
@@ -80,7 +113,14 @@ function RecordsDownload() {
           disabled={busy || !term || !from || !to}
           onClick={go}
         >
-          {busy ? 'Preparing…' : 'Download PDF'}
+          {busy && !progress ? 'Preparing…' : 'School records'}
+        </button>
+        <button
+          className="btn-primary"
+          disabled={busy || !term || !from || !to}
+          onClick={cards}
+        >
+          {progress ? `Downloading ${progress}…` : 'Report cards'}
         </button>
       </div>
     </div>

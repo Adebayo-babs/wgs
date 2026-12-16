@@ -96,7 +96,7 @@ function KV(p: { pairs: [string, unknown][] }) {
   );
 }
 
-function ReportDoc({ r, photo }: { r: ReportData; photo: Buffer | null }) {
+function ReportPage({ r, photo }: { r: ReportData; photo: Buffer | null }) {
   const cum = r.term.number === 3;
   const cols = cum
     ? ['Test 1 (20)', 'Test 2 (20)', 'Exam (60)', 'Total (100)', '1st Term',
@@ -133,7 +133,6 @@ function ReportDoc({ r, photo }: { r: ReportData; photo: Buffer | null }) {
   );
 
   return (
-    <Document title={`${r.student.name} - Report Card`}>
       <Page size="A4" style={s.page}>
         <View style={s.head}>
           <View style={{ width: 62 }} />
@@ -251,16 +250,35 @@ function ReportDoc({ r, photo }: { r: ReportData; photo: Buffer | null }) {
           )}
         </View>
       </Page>
-    </Document>
   );
 }
 
-export async function reportPdf(r: ReportData) {
+async function photoOf(r: ReportData) {
   const p = r.student.hasPassport
     ? await Passport.findOne({ student: r.student.id }).lean()
     : null;
-  const photo = p?.data ? toBuffer(p.data) : null;
-  return renderToBuffer(<ReportDoc r={r} photo={photo} />);
+  return p?.data ? toBuffer(p.data) : null;
+}
+
+export async function reportPdf(r: ReportData) {
+  const photo = await photoOf(r);
+  return renderToBuffer(
+    <Document title={`${r.student.name} - Report Card`}>
+      <ReportPage r={r} photo={photo} />
+    </Document>,
+  );
+}
+
+/** Many report cards in one PDF, one after another. */
+export async function reportsPdf(list: ReportData[], title: string) {
+  const photos = await Promise.all(list.map(photoOf));
+  return renderToBuffer(
+    <Document title={title}>
+      {list.map((r, i) => (
+        <ReportPage key={r.student.id} r={r} photo={photos[i]} />
+      ))}
+    </Document>,
+  );
 }
 
 /** lean() returns a BSON Binary, not a Buffer. */

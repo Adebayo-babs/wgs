@@ -20,6 +20,7 @@ import { smtpConfigured } from '../config/env.js';
 import { AutomationLog } from '../models/index.js';
 import { autoAdvance, ensureNextSession } from '../services/automation.js';
 import { recordsPdf } from '../services/recordsPdf.js';
+import { classReportsPdf } from '../services/classReports.js';
 
 /* Sessions, terms, publishing and promotion — admin only. */
 const r = Router();
@@ -256,6 +257,18 @@ r.get('/records.pdf', async (req, res) => {
     oid(q.term, 'term'),
     oid(q.from, 'from'),
     oid(q.to, 'to'),
+  );
+  res.setHeader('Content-Type', 'application/pdf');
+  res.setHeader('Content-Disposition', `attachment; filename="${name}"`);
+  res.send(pdf);
+});
+
+/** Every report card in one class for a term, one PDF. */
+r.get('/reports.pdf', async (req, res) => {
+  const q = req.query as Record<string, string>;
+  const { pdf, name } = await classReportsPdf(
+    oid(q.term, 'term'),
+    oid(q.class, 'class'),
   );
   res.setHeader('Content-Type', 'application/pdf');
   res.setHeader('Content-Disposition', `attachment; filename="${name}"`);

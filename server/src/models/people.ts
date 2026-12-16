@@ -45,7 +45,12 @@ const studentSchema = new Schema(
       uppercase: true,
     },
     regNo: { type: String, default: '' },
-    name: { type: String, required: true, trim: true },
+    name: {
+      type: String,
+      required: true,
+      set: (v: string) =>
+        String(v ?? '').replace(/\s+/g, ' ').trim().toUpperCase(),
+    },
     gender: { type: String, enum: ['M', 'F', ''], default: '' },
     age: { type: Number, default: null },
     class: { type: Schema.Types.ObjectId, ref: 'SchoolClass', default: null },

@@ -13,7 +13,8 @@
     "start-session": "tsx src/scripts/startSession.ts",
     "restore-student": "tsx src/scripts/restoreStudent.ts",
     "merge-student": "tsx src/scripts/mergeStudent.ts",
-    "average-exams": "tsx src/scripts/averageExams.ts"
+    "average-exams": "tsx src/scripts/averageExams.ts",
+    "average-student": "tsx src/scripts/averageStudent.ts"
   },
   "dependencies": {
     "@react-pdf/renderer": "^4.9.0",

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { downloadFile, staffApi } from '../../api/client';
+import { apiBlob, downloadFile, staffApi } from '../../api/client';
 import type { SessionInfo, TermInfo } from '../../lib/types';
 import { Empty, Field, Modal, PageHead, Spinner, toast } from '../../components/ui';
 import { TermSelect, useM } from './shell';
@@ -44,23 +44,45 @@ function RecordsDownload() {
     let skipped = 0;
     try {
       const list = range();
+      const { PDFDocument } = await import('pdf-lib');
+      const out = await PDFDocument.create();
       for (const [i, c] of list.entries()) {
         setProgress(`${c.name} (${i + 1} of ${list.length})`);
         try {
-          await downloadFile(
+          const blob = await apiBlob(
             `/admin/reports.pdf?term=${term}&class=${c._id}`,
-            `${c.name} report cards.pdf`,
             'staff',
           );
+          const doc = await PDFDocument.load(await blob.arrayBuffer());
+          const pages = await out.copyPages(doc, doc.getPageIndices());
+          pages.forEach((pg) => out.addPage(pg));
         } catch {
           skipped += 1;
         }
       }
+      if (!out.getPageCount()) {
+        toast.err(new Error('No students in those classes'));
+        return;
+      }
+      const bytes = await out.save();
+      const first = list[0].name;
+      const last = list[list.length - 1].name;
+      const label = first === last ? first : `${first} to ${last}`;
+      const url = URL.createObjectURL(
+        new Blob([bytes as BlobPart], { type: 'application/pdf' }),
+      );
+      const el = document.createElement('a');
+      el.href = url;
+      el.download = `${label} report cards.pdf`;
+      el.click();
+      setTimeout(() => URL.revokeObjectURL(url), 5000);
       toast.ok(
         skipped
-          ? `Done. ${skipped} class(es) had no students and were skipped.`
-          : 'All report cards downloaded',
+          ? `Downloaded. ${skipped} class(es) had no students and were skipped.`
+          : 'Report cards downloaded',
       );
+    } catch (e) {
+      toast.err(e);
     } finally {
       setBusy(false);
       setProgress('');
@@ -100,7 +122,7 @@ function RecordsDownload() {
       <h3 className="mb-1 font-bold">Download records and results</h3>
       <p className="mb-3 text-xs text-slate-500">
         School records: one PDF, a page per class. Report cards:
-        one PDF per class with every student's report card.
+        every student's report card, all the classes you pick in one PDF.
       </p>
       <div className="flex flex-wrap items-end gap-3">
         <Field label="Term">

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { downloadFile, staffApi } from '../../api/client';
+import { apiBlob, downloadFile, staffApi } from '../../api/client';
 import type { ExamReview, Report } from '../../lib/types';
 import { GRADE_COLOR, gradeOf, ordinal, relTime } from '../../lib/util';
 import { Empty, Field, Modal, PageHead, Spinner, toast } from '../../components/ui';
@@ -632,18 +632,45 @@ export function ReportView() {
     queryKey: ['report', studentId, term],
     queryFn: () => staffApi<Report>(`/results/report/${studentId}?term=${term}`),
   });
-  const share = useMutation({
-    mutationFn: () =>
-      staffApi<{ url: string; phone: string; name: string; term: string }>(`/results/report/${studentId}/share?term=${term}`),
-    onSuccess: (s) => {
-      const text = `Dear Parent, here is ${s.name}'s ${s.term} report card from WITH GOD Schools:\n${s.url}`;
-      const phone = s.phone.replace(/\D/g, '').replace(/^0/, '234');
-      window.open(`https://wa.me/${phone}?text=${encodeURIComponent(text)}`, '_blank');
-    },
-    onError: toast.err,
-  });
   const r = q.data;
   const pdfName = r ? `${r.student.name} - ${r.term.label} Term ${r.term.session.replace('/', '-')}.pdf` : '';
+  // Ready before the click: phones only let a page share a
+  // file straight after a tap, so there's no time to fetch.
+  const info = useQuery({
+    queryKey: ['share', studentId, term],
+    enabled: !!r?.published,
+    queryFn: () =>
+      staffApi<{ url: string; phone: string; name: string; term: string }>(
+        `/results/report/${studentId}/share?term=${term}`,
+      ),
+  });
+  const pdf = useQuery({
+    queryKey: ['share-pdf', studentId, term],
+    enabled: !!r?.published,
+    queryFn: async () => {
+      const b = await apiBlob(`/results/report/${studentId}/pdf?term=${term}`, 'staff');
+      return new File([b], pdfName, { type: 'application/pdf' });
+    },
+  });
+  const sendWhatsApp = async () => {
+    const s = info.data;
+    if (!s) return;
+    const text = `Dear Parent, here is ${s.name}'s ${s.term} report card from WITH GOD Schools.`;
+    const file = pdf.data;
+    if (file && navigator.canShare?.({ files: [file] })) {
+      try {
+        await navigator.share({ files: [file], text });
+        return;
+      } catch (e) {
+        if ((e as Error).name === 'AbortError') return;
+      }
+    }
+    const phone = s.phone.replace(/\D/g, '').replace(/^0/, '234');
+    window.open(
+      `https://wa.me/${phone}?text=${encodeURIComponent(`${text}\n${s.url}`)}`,
+      '_blank',
+    );
+  };
   return (
     <>
       <div className="no-print mb-4 flex flex-wrap items-center justify-between gap-2">
@@ -660,11 +687,11 @@ export function ReportView() {
             </button>
             <button
               className="btn-sm btn bg-emerald-600 text-white hover:bg-emerald-700"
-              disabled={!r.published || share.isPending}
+              disabled={!r.published || !info.data}
               title={r.published ? '' : 'Publish the term first'}
-              onClick={() => share.mutate()}
+              onClick={sendWhatsApp}
             >
-              Send on WhatsApp
+              {r.published && pdf.isLoading ? 'Preparing PDF…' : 'Send on WhatsApp'}
             </button>
           </div>
         )}

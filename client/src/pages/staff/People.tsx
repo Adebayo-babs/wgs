@@ -22,6 +22,34 @@ type StudentRow = {
   examsTaken: number;
 };
 
+function ClassCounts({ rows }: { rows: StudentRow[] }) {
+  const m = useM();
+  const order = new Map(m.classes.map((c) => [c._id, c.order]));
+  const counts = new Map<string, { name: string; n: number }>();
+  for (const r of rows) {
+    const id = r.class?._id ?? '';
+    const name = r.class?.name ?? 'No class';
+    const c = counts.get(id) ?? { name, n: 0 };
+    c.n += 1;
+    counts.set(id, c);
+  }
+  const list = [...counts.entries()].sort(
+    (a, b) => (order.get(a[0]) ?? 999) - (order.get(b[0]) ?? 999),
+  );
+  return (
+    <div className="card mb-4 flex flex-wrap gap-2 text-sm">
+      {list.map(([id, c]) => (
+        <span key={id} className="badge bg-slate-100 text-slate-700">
+          {c.name}: <b className="ml-1">{c.n}</b>
+        </span>
+      ))}
+      <span className="badge bg-navy text-white">
+        Total: <b className="ml-1">{rows.length}</b>
+      </span>
+    </div>
+  );
+}
+
 type DelTarget = { _id: string; name: string; studentId: string };
 
 /* Shows what goes with the student, asks, then deletes.
@@ -95,6 +123,9 @@ export function Students() {
           <input className="input" placeholder="Name or ID" value={search} onChange={(e) => setSearch(e.target.value)} />
         </Field>
       </div>
+      {q.data && q.data.length > 0 && (
+        <ClassCounts rows={q.data} />
+      )}
       {missingParent > 0 && (
         <div className="mb-4 rounded-lg bg-amber-50 p-3 text-sm text-amber-800">
           {missingParent} student(s) here have no parent email or phone. Add them so report cards can be sent automatically.

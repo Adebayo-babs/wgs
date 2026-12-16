@@ -12,7 +12,8 @@
     "create-admin": "tsx src/scripts/createAdmin.ts",
     "start-session": "tsx src/scripts/startSession.ts",
     "restore-student": "tsx src/scripts/restoreStudent.ts",
-    "merge-student": "tsx src/scripts/mergeStudent.ts"
+    "merge-student": "tsx src/scripts/mergeStudent.ts",
+    "average-exams": "tsx src/scripts/averageExams.ts"
   },
   "dependencies": {
     "@react-pdf/renderer": "^4.9.0",

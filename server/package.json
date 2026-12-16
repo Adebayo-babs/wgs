@@ -10,7 +10,9 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "migrate": "tsx src/scripts/migrate.ts",
     "create-admin": "tsx src/scripts/createAdmin.ts",
-    "start-session": "tsx src/scripts/startSession.ts"
+    "start-session": "tsx src/scripts/startSession.ts",
+    "restore-student": "tsx src/scripts/restoreStudent.ts",
+    "merge-student": "tsx src/scripts/mergeStudent.ts"
   },
   "dependencies": {
     "@react-pdf/renderer": "^4.9.0",
